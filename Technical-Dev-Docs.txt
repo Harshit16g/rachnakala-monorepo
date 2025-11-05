@@ -1,0 +1,852 @@
+# RachnaKala + Local Hosting Manager: Technical & Developer Documentation
+
+## Table of Contents
+
+1. [System Architecture Deep Dive](#system-architecture-deep-dive)
+2. [Data Flow & Lifecycle Diagrams](#data-flow--lifecycle-diagrams)
+3. [API Specifications](#api-specifications)
+4. [Database Schema Details](#database-schema-details)
+5. [Deployment Guide](#deployment-guide)
+6. [Development Environment Setup](#development-environment-setup)
+7. [Docker & Container Configuration](#docker--container-configuration)
+8. [Security Implementation](#security-implementation)
+9. [Monitoring & Observability](#monitoring--observability)
+10. [Troubleshooting Guide](#troubleshooting-guide)
+
+---
+
+## System Architecture Deep Dive
+
+### Multi-Layer Architecture
+
+```
+PRESENTATION LAYER (Frontend)
+├── Storefront UI (React) - rachnakala.local
+├── Admin Dashboard (React) - admin.rachnakala.local
+├── Sales CRM (React) - sales.rachnakala.local
+├── Support Hub (React) - support.rachnakala.local
+└── Marketing Suite (React) - marketing.rachnakala.local
+
+        ↓ HTTPS/HTTP
+
+API GATEWAY LAYER (System 2 - Nginx)
+├── Port 80 → HTTP redirect to 443
+├── Port 443 → HTTPS with SSL
+├── Domain routing based on Host header
+└── Load balancing across backend instances
+
+        ↓ Reverse Proxy
+
+APPLICATION LAYER (System 1)
+├── FastAPI Backend (Port 8000)
+│   ├── Auth & Authorization
+│   ├── Product Management
+│   ├── Order Processing
+│   ├── Customer Management
+│   └── Bulk Quotations
+└── WebSocket connections for real-time updates
+
+        ↓ API Calls
+
+DATA LAYER
+├── Supabase (PostgreSQL)
+│   ├── Categories & Products
+│   ├── Orders & Customers
+│   └── Business Logic Data
+├── Redis (Cache)
+│   ├── Session data
+│   ├── Product cache
+│   └── Rate limiting
+├── Elasticsearch (Search)
+│   └── Product index
+└── File Storage
+    └── Supabase Storage (Images/Videos)
+
+        ↓ Events
+
+INTEGRATION LAYER
+├── Kafka (Message Queue)
+│   ├── order.created
+│   ├── order.completed
+│   ├── product.updated
+│   └── inventory.alert
+├── n8n (Workflow Automation)
+│   ├── Email notifications
+│   ├── Inventory updates
+│   ├── Loyalty calculations
+│   └── Analytics tracking
+└── Stripe (Payment Processing)
+    ├── Checkout sessions
+    ├── Payment webhooks
+    └── Subscription management
+
+MONITORING & INFRASTRUCTURE LAYER
+├── Prometheus (Metrics)
+├── Grafana (Dashboards)
+├── Consul (Service Discovery)
+├── Docker (Container Runtime)
+└── Nginx (Reverse Proxy)
+```
+
+### Service Communication Pattern
+
+```
+1. Request Flow:
+   Client → Nginx (Port 80/443) → FastAPI (8000) → Database/Services
+
+2. Event Flow:
+   FastAPI → Kafka → n8n → External Services (Email, CRM, etc.)
+
+3. Cache Flow:
+   FastAPI → Redis (Check cache) → Database (if miss) → Redis (Store)
+
+4. Search Flow:
+   FastAPI → Elasticsearch Query → Results → Cache in Redis
+
+5. Monitoring Flow:
+   All Services → Prometheus (Scrape) → Grafana (Visualize) → Alerts
+```
+
+---
+
+## Data Flow & Lifecycle Diagrams
+
+### Complete Order Processing Flow
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ CUSTOMER ORDER CREATION                                     │
+└─────────────────────────────────────────────────────────────┘
+
+START: Customer clicks "Checkout"
+  │
+  ├─→ React Storefront collects shipping/billing info
+  │
+  ├─→ POST /api/v1/orders/checkout (FastAPI)
+  │
+  ├─→ FastAPI validates:
+  │   • Product availability
+  │   • Inventory levels
+  │   • Customer authentication
+  │   • Shipping address
+  │
+  ├─→ Create Stripe Payment Intent
+  │   • Call: stripe.checkout.Session.create()
+  │   • Receive: checkout_url
+  │
+  ├─→ Redirect to Stripe Checkout UI
+  │   • Customer enters payment details
+  │   • Stripe processes payment
+  │
+  ├─→ Payment Success
+  │   • Stripe redirects to success_url
+  │   • FastAPI receives webhook at /orders/webhook
+  │
+  ├─→ Create Order in Supabase
+  │   • INSERT into orders table
+  │   • INSERT into order_items for each product
+  │   • Update inventory_count
+  │   • Create InventoryLog records
+  │
+  ├─→ Publish to Kafka: "order.created"
+  │   Message: {order_id, customer_id, items, total}
+  │
+  ├─→ Update Cache
+  │   • Invalidate product cache (inventory changed)
+  │   • Cache order details
+  │
+  ├─→ Update Metrics (Prometheus)
+  │   • order.count++
+  │   • order.revenue += order.total
+  │   • inventory.changes updated
+  │
+  ├─→ Kafka → n8n Workflow: "Order Fulfillment"
+  │   │
+  │   ├─→ Step 1: Send Confirmation Email
+  │   │   Call: SendGrid API
+  │   │
+  │   ├─→ Step 2: Update CRM
+  │   │   Add to customer history
+  │   │
+  │   ├─→ Step 3: Generate Packing Slip
+  │   │   Create PDF, store in S3
+  │   │
+  │   ├─→ Step 4: Create Shipping Label
+  │   │   Integrate with carrier API
+  │   │
+  │   └─→ Step 5: Log to Analytics
+  │       Store in analytics database
+  │
+  └─→ END: Order Complete
+
+CUSTOMER CAN VIEW:
+- Order status in customer dashboard
+- Tracking information
+- Shipping history
+- Loyalty points earned
+```
+
+### Inventory Management Lifecycle
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ INVENTORY LIFECYCLE                                         │
+└─────────────────────────────────────────────────────────────┘
+
+INITIAL STATE:
+├─→ Admin creates product
+│   • inventory_count = 100
+│   • low_stock_threshold = 5
+│
+├─→ Product indexed in Elasticsearch
+│   • in_stock = true
+│   • Stock level tracked
+│
+SALES OCCUR:
+├─→ Order 1: qty=20
+│   • inventory_count: 100 → 80
+│   • Create InventoryLog(adjustment=-20, reason="order")
+│   • Cache invalidated
+│
+├─→ Order 2: qty=15
+│   • inventory_count: 80 → 65
+│   • Create InventoryLog(adjustment=-15, reason="order")
+│
+├─→ Return: qty=5
+│   • inventory_count: 65 → 70
+│   • Create InventoryLog(adjustment=+5, reason="return")
+│
+├─→ Adjustment: qty=-3 (damage)
+│   • inventory_count: 70 → 67
+│   • Create InventoryLog(adjustment=-3, reason="damaged")
+│
+LOW STOCK ALERT:
+├─→ Check: 67 > 5? YES → Continue
+│
+├─→ New sales: qty=63
+│   • inventory_count: 67 → 4
+│   • Check: 4 <= 5? YES → ALERT TRIGGERED
+│
+├─→ Kafka Event: "inventory.low_stock"
+│   • Product ID
+│   • Current level
+│   • Category
+│
+├─→ n8n Workflow: "Low Stock Alert"
+│   ├─→ Email admin
+│   ├─→ Create reorder suggestion
+│   ├─→ Update dashboard
+│   └─→ Check if auto-reorder enabled
+│
+REORDERING:
+├─→ Purchase order created
+│   • quantity = 500 (reorder point)
+│
+├─→ Inventory received
+│   • inventory_count: 4 + 500 = 504
+│   • Create InventoryLog(adjustment=+500, reason="received")
+│   • Kafka Event: "inventory.replenished"
+│
+OUT OF STOCK HANDLING:
+├─→ If stock reaches 0:
+│   • Product marked: in_stock = false
+│   • Elasticsearch updated
+│   • UI shows "Out of Stock"
+│   • Customer notifications sent
+│   • Pre-orders enabled (if configured)
+```
+
+### Loyalty Points & Rewards Lifecycle
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ CUSTOMER LOYALTY SYSTEM                                     │
+└─────────────────────────────────────────────────────────────┘
+
+CUSTOMER REGISTRATION:
+├─→ Customer signs up
+│   • loyalty_points = 0
+│   • customer_tier = "bronze"
+│   • total_orders = 0
+│   • total_spent = 0
+│
+FIRST PURCHASE:
+├─→ Order completed: $50
+│   • loyalty_points: 0 → 50 (1 point per dollar)
+│   • total_orders: 0 → 1
+│   • total_spent: 0 → 50
+│
+├─→ Check tier eligibility:
+│   • Bronze: $0-200 (current)
+│   • Silver: $200-500
+│   • Gold: $500+
+│
+├─→ Run: check_automated_offers(customer_id)
+│
+AUTOMATED OFFERS:
+├─→ Points Threshold Offer:
+│   • Trigger: loyalty_points >= 1000
+│   • Offer: 20% discount on next purchase
+│   • Validity: 30 days
+│   • Redemption: Auto-apply or manual selection
+│
+├─→ Order Milestone Offer:
+│   • Trigger: total_orders % 10 == 0
+│   • Offer: Free product from category
+│   • Or: Extra loyalty points (100 bonus)
+│
+├─→ Seasonal Offers:
+│   • Trigger: Holiday dates, special events
+│   • Offer: Category-specific discounts
+│   • Variable based on customer_tier
+│
+POINTS REDEMPTION:
+├─→ Customer elects to redeem 500 points
+│   • Discount value: 500 * $0.01 = $5
+│   • Apply to checkout: total = $50 - $5 = $45
+│   • Points deducted: 50 → 0
+│   • Kafka event: "loyalty.points_redeemed"
+│
+TIER UPGRADE:
+├─→ After 5th purchase, total_spent reaches $250
+│   • customer_tier: bronze → silver
+│   • Kafka event: "loyalty.tier_upgraded"
+│   • n8n Workflow: "Tier Upgrade Celebration"
+│     ├─→ Send tier upgrade email
+│     ├─→ Provide tier-specific offer (15% discount)
+│     ├─→ Add to VIP list
+│     └─→ Award bonus points
+│
+VIP BENEFITS:
+├─→ Silver Tier:
+│   • 1.25 points per dollar (vs 1.0)
+│   • Free shipping on orders $30+
+│   • Early access to sales
+│   • Dedicated support
+│
+├─→ Gold Tier:
+│   • 1.5 points per dollar
+│   • Free shipping always
+│   • Priority support
+│   • Exclusive products
+│   • Birthday bonus (100 points)
+│
+EXPIRATION & CLEANUP:
+├─→ Nightly job (1 AM):
+│   • Check loyalty_offers table
+│   • Expire offers older than 30 days
+│   • Archive to history table
+│   • Recalculate tier if needed
+│
+├─→ Quarterly review:
+│   • Identify inactive customers
+│   • Send re-engagement offers
+│   • Calculate customer lifetime value
+│   • Update predictions
+```
+
+---
+
+## API Specifications
+
+### Authentication Endpoints
+
+```yaml
+POST /api/v1/auth/register
+  Summary: Register new user
+  Request:
+    email: string (required)
+    password: string (required, min 8 chars)
+    first_name: string
+    last_name: string
+  Response:
+    user_id: uuid
+    access_token: string
+    token_type: "bearer"
+  Status: 201 Created
+
+POST /api/v1/auth/login
+  Summary: Login user
+  Request:
+    email: string
+    password: string
+  Response:
+    access_token: string
+    token_type: "bearer"
+    user: {id, email, role, tenant_id}
+  Status: 200 OK
+
+POST /api/v1/auth/refresh
+  Summary: Refresh access token
+  Headers:
+    Authorization: Bearer {refresh_token}
+  Response:
+    access_token: string
+  Status: 200 OK
+
+POST /api/v1/auth/logout
+  Summary: Logout user
+  Headers:
+    Authorization: Bearer {access_token}
+  Response:
+    message: "Logged out successfully"
+  Status: 200 OK
+```
+
+### Product Management Endpoints
+
+```yaml
+POST /api/v1/products
+  Summary: Create new product
+  Headers:
+    Authorization: Bearer {token}
+  Request:
+    name: string (required)
+    category_id: uuid (required)
+    sku: string (required, unique)
+    type: enum [simple, variable, bundle, digital]
+    price: decimal (required)
+    cost: decimal
+    inventory_count: integer
+    attributes: object (validated against category schema)
+    images: array[object]
+  Response:
+    id: uuid
+    name: string
+    sku: string
+    created_at: timestamp
+  Status: 201 Created
+
+GET /api/v1/products
+  Summary: List products with pagination
+  Query Parameters:
+    page: integer (default: 1)
+    limit: integer (default: 20)
+    category: string
+    sort_by: enum [name, price, created_at]
+    order: enum [asc, desc]
+  Response:
+    items: array[Product]
+    total: integer
+    page: integer
+    pages: integer
+  Status: 200 OK
+
+GET /api/v1/products/{id}
+  Summary: Get product details
+  Response:
+    id: uuid
+    name: string
+    category: {id, name, slug}
+    price: decimal
+    inventory_count: integer
+    attributes: object
+    variants: array[ProductVariant]
+    images: array[object]
+    seo_data: object
+  Status: 200 OK
+
+GET /api/v1/products/search
+  Summary: Advanced product search
+  Query Parameters:
+    q: string (search query)
+    category: string (slug)
+    attributes: json (filter by attributes)
+    price_min: decimal
+    price_max: decimal
+    in_stock: boolean
+    sort_by: enum [relevance, price, newest]
+    page: integer
+    limit: integer
+  Response:
+    products: array[Product]
+    total: integer
+    facets: {
+      categories: array,
+      price_ranges: array,
+      attributes: object
+    }
+  Status: 200 OK
+
+PUT /api/v1/products/{id}
+  Summary: Update product
+  Headers:
+    Authorization: Bearer {token}
+  Request:
+    (same fields as POST)
+  Response:
+    id: uuid
+    updated_at: timestamp
+  Status: 200 OK
+
+DELETE /api/v1/products/{id}
+  Summary: Delete product
+  Headers:
+    Authorization: Bearer {token}
+  Response:
+    message: "Product deleted"
+  Status: 204 No Content
+```
+
+### Order Management Endpoints
+
+```yaml
+POST /api/v1/orders
+  Summary: Create order
+  Headers:
+    Authorization: Bearer {token}
+  Request:
+    customer_id: uuid (optional, inferred from token if customer)
+    items: array[
+      {
+        product_id: uuid,
+        variant_id: uuid (optional),
+        quantity: integer
+      }
+    ]
+    shipping_address: {
+      street: string,
+      city: string,
+      state: string,
+      zip: string,
+      country: string
+    }
+  Response:
+    id: uuid
+    order_number: string
+    status: "pending_payment"
+    items: array
+    total: decimal
+  Status: 201 Created
+
+POST /api/v1/orders/{id}/checkout
+  Summary: Initialize Stripe checkout
+  Headers:
+    Authorization: Bearer {token}
+  Response:
+    checkout_url: string
+  Status: 200 OK
+
+POST /api/v1/orders/webhook
+  Summary: Stripe webhook endpoint
+  Headers:
+    Stripe-Signature: string
+  Request:
+    (Stripe webhook payload)
+  Response:
+    received: true
+  Status: 200 OK
+
+GET /api/v1/orders/{id}
+  Summary: Get order details
+  Headers:
+    Authorization: Bearer {token}
+  Response:
+    id: uuid
+    order_number: string
+    status: string
+    items: array[OrderItem]
+    customer: {id, email, name}
+    shipping_address: object
+    total: decimal
+    tracking_number: string
+    created_at: timestamp
+  Status: 200 OK
+
+GET /api/v1/orders
+  Summary: List orders (with filters)
+  Headers:
+    Authorization: Bearer {token}
+  Query Parameters:
+    status: string
+    date_from: date
+    date_to: date
+    page: integer
+    limit: integer
+  Response:
+    items: array[Order]
+    total: integer
+  Status: 200 OK
+
+POST /api/v1/orders/{id}/fulfill
+  Summary: Mark order as fulfilled
+  Headers:
+    Authorization: Bearer {token}
+  Request:
+    tracking_number: string
+    carrier: string
+  Response:
+    status: "fulfilled"
+  Status: 200 OK
+```
+
+---
+
+## Database Schema Details
+
+### Complete Schema Relationships
+
+```
+tenants (1) ──────────────────┐
+  │                             │
+  ├─→ (many) categories        │
+  │    │                         │
+  │    └─→ (many) products      │
+  │         │                    │
+  │         ├─→ (many) variants │
+  │         │                    │
+  │         └─→ (many) order_items
+  │                              │
+  ├─→ (many) customers ─────────┤
+  │    │                         │
+  │    ├─→ (many) orders ───────→
+  │    │    │                    │
+  │    │    └─→ (many) order_items
+  │    │                         │
+  │    ├─→ (many) loyalty_points │
+  │    │                         │
+  │    └─→ (many) support_tickets│
+  │                              │
+  ├─→ (many) users             │
+  │                             │
+  ├─→ (many) loyalty_offers    │
+  │                             │
+  ├─→ (many) bulk_quotations ──→
+  │                             │
+  └─→ (many) analytics_events   │
+
+Key Constraints:
+- Tenant isolation via tenant_id on all tables
+- Foreign key relationships enforce referential integrity
+- UNIQUE constraints prevent duplicates (sku per tenant)
+- Check constraints validate enum values
+- Indexes on frequently queried fields for performance
+```
+
+---
+
+## Deployment Guide
+
+### System 2 Deployment (Local Hosting Manager)
+
+```bash
+# 1. Install Docker & Docker Compose
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
+sudo apt-get install -y docker-compose
+
+# 2. Clone and setup
+git clone https://github.com/rachna-kala/local-hosting-manager.git
+cd local-hosting-manager
+cp .env.example .env
+# Edit .env with your configuration
+
+# 3. Start services
+docker-compose up -d
+
+# 4. Verify
+docker-compose ps
+curl http://localhost:8080/health
+
+# 5. Access dashboard
+# Open browser: http://localhost:8080
+```
+
+---
+
+## Development Environment Setup
+
+### Prerequisites
+
+```bash
+# System requirements
+- Docker 24.0+
+- Docker Compose 2.0+
+- Python 3.11+
+- Node.js 18+
+- npm or yarn
+
+# Clone repositories
+git clone https://github.com/rachna-kala/hosting-manager.git
+git clone https://github.com/rachna-kala/rachnakala-shop.git
+
+# Setup Python environment
+python -m venv venv
+source venv/bin/activate  # Linux/Mac
+venv\Scripts\activate  # Windows
+pip install -r requirements.txt
+
+# Setup Node environment
+cd frontend
+npm install
+npm run dev
+```
+
+---
+
+## Docker & Container Configuration
+
+### Multi-container Orchestration
+
+```yaml
+services:
+  hosting-manager:
+    build: ./apps/hosting-manager
+    ports: ["8080:8080"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data:/app/data
+    environment:
+      DATABASE_URL: sqlite:///./data/apps.db
+      DOCKER_NETWORK: hosting-network
+    networks: [hosting-network]
+
+  nginx-proxy:
+    image: nginx:alpine
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./config/nginx:/etc/nginx/conf.d
+      - ./data/ssl:/etc/nginx/ssl
+    networks: [hosting-network]
+
+  kafka:
+    image: bitnami/kafka:latest
+    ports: ["9092:9092"]
+    environment:
+      KAFKA_CFG_NODE_ID: 0
+      KAFKA_CFG_PROCESS_ROLES: controller,broker
+    networks: [hosting-network]
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    networks: [hosting-network]
+
+  elasticsearch:
+    image: elasticsearch:8.11.1
+    ports: ["9200:9200"]
+    environment:
+      - discovery.type=single-node
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    networks: [hosting-network]
+
+  prometheus:
+    image: prom/prometheus:latest
+    ports: ["9090:9090"]
+    volumes:
+      - ./config/prometheus:/etc/prometheus
+      - ./data/prometheus:/prometheus
+    networks: [hosting-network]
+
+  grafana:
+    image: grafana/grafana:latest
+    ports: ["3000:3000"]
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    networks: [hosting-network]
+
+networks:
+  hosting-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+```
+
+---
+
+## Security Implementation
+
+### Authentication Flow
+
+```
+1. User provides credentials
+   ↓
+2. FastAPI validates against Supabase
+   ↓
+3. Generate JWT token (30 min expiry)
+   ↓
+4. Token stored in httpOnly cookie
+   ↓
+5. All subsequent requests include token
+   ↓
+6. FastAPI verifies token signature
+   ↓
+7. Extract user info from token payload
+   ↓
+8. Check role-based permissions
+```
+
+### CORS & Security Headers
+
+```python
+# Security headers for all responses
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+X-XSS-Protection: 1; mode=block
+Strict-Transport-Security: max-age=31536000
+Content-Security-Policy: default-src 'self'
+```
+
+---
+
+## Monitoring & Observability
+
+### Key Metrics to Monitor
+
+```
+Application Metrics:
+- Request count (HTTP 2xx, 4xx, 5xx)
+- Request latency (p50, p95, p99)
+- Error rate
+- Active connections
+
+Business Metrics:
+- Orders created per hour
+- Revenue per day
+- Average order value
+- Conversion rate
+- Customer acquisition cost
+
+System Metrics:
+- CPU usage
+- Memory usage
+- Disk I/O
+- Network I/O
+- Database connections
+```
+
+---
+
+## Troubleshooting Guide
+
+### Common Issues
+
+1. **Port already in use**
+   - Check: `sudo lsof -i :8080`
+   - Kill: `sudo kill -9 <PID>`
+
+2. **Docker network issues**
+   - Restart network: `docker network prune`
+   - Inspect: `docker network inspect hosting-network`
+
+3. **Database connection errors**
+   - Check connection string in .env
+   - Verify PostgreSQL/Supabase access
+   - Test with psql client
+
+4. **API timeouts**
+   - Check service logs: `docker-compose logs api`
+   - Increase timeout in nginx config
+   - Check database query performance
+
+5. **Elasticsearch indexing failures**
+   - Verify index exists: `curl http://localhost:9200/_cat/indices`
+   - Check mapping: `curl http://localhost:9200/products/_mapping`
+   - Reindex if needed
+
+---
+
+**Document Version**: 1.0
+**Created**: November 3, 2025
+**For**: RachnaKala Development Team

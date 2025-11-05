@@ -1,0 +1,590 @@
+
+# RachnaKala Multi-Domain Architecture: Complete Index & Development Plan
+
+## Overview
+
+RachnaKala will be developed as **6 separate Vercel projects**, each with its own codebase, deployment, and domain. All projects share a **common library** and **single database schema**.
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    Single PostgreSQL Database                    │
+│            (Shared Schema - All Domains Access)                 │
+└─────────────────────────────────────────────────────────────────┘
+                                  ↓
+┌──────────────┬──────────────┬──────────────┬──────────────┐
+│              │              │              │              │
+├──────────────┴──────────────┴──────────────┴──────────────┤
+│                   @rachnakala/common NPM Package          │
+│    (Shared Types, API Client, Hooks, Base Components)     │
+└──────────────┬──────────────┬──────────────┬──────────────┘
+│              │              │              │              │
+↓              ↓                     ↓                         ↓                       ↓                    ↓
+┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐
+│Storefront│ │  Admin   │ │  Sales   │ │ Support  │ │  Orders  │
+│Domain    │ │Dashboard │ │   CRM    │ │   Hub    │ │  Mgmt    │
+└──────────┘ └──────────┘ └──────────┘ └──────────┘ └──────────┘
+(Vercel P1) (Vercel P2) (Vercel P3) (Vercel P4) (Vercel P5)
+```
+
+---
+
+## Development Phases & Timeline
+
+### Phase 1 Frontend Development (Weeks 1-4)
+
+**Objective**: Build all 5 Vercel projects with complete UI/UX
+
+#### Sprint 1 (Week 1): Foundation Setup
+- [ ] Common library package created and published to NPM (or monorepo setup)
+- [ ] Storefront project initialized on Vercel
+- [ ] Admin dashboard project initialized on Vercel
+- [ ] Sales CRM project initialized on Vercel
+- [ ] Support Hub project initialized on Vercel
+- [ ] Orders Management project initialized on Vercel
+
+**Deliverable**: All 5 projects linked to common library, env variables configured
+
+#### Sprint 2 (Week 2): Storefront Development
+- [ ] V0 develops rachnakala.shop (Storefront) - main e-commerce interface
+**Deliverable**: Complete storefront with products, cart, checkout UI, account pages
+
+#### Sprint 3 (Week 3): Admin Dashboard Development
+- [ ] V0 develops admin.rachnakala.shop - admin interface
+
+**Deliverable**: Complete admin dashboard with analytics, product management, order management
+
+#### Sprint 4 (Week 4): Other Domains Development
+- [ ] V0 develops sales.rachnakala.shop - sales CRM
+- [ ] V0 develops support.rachnakala.shop - support hub
+- [ ] V0 develops orders.rachnakala.shop - order management
+
+**Deliverable**: Complete CRM, support, and order management interfaces
+
+### Phase 2 Backend Development (Weeks 5-8)
+
+**Objective**: Build FastAPI backend and integrate with all domains
+
+#### Sprint 5-8 (Weeks 5-8)
+- [ ] FastAPI backend endpoints for all domains
+- [ ] Database migrations and initial data
+- [ ] Authentication & authorization
+- [ ] Integration testing with each domain
+- [ ] Performance optimization
+
+**Deliverable**: Live backend APIs ready for domain integration
+
+### Phase 3 Integration (Weeks 9-12)
+
+**Objective**: Connect all domains to backend
+
+- [ ] Replace mock data with real API calls
+- [ ] User authentication flow
+- [ ] Payment integration (Stripe)
+- [ ] Real-time features (WebSockets if needed)
+- [ ] Analytics integration
+
+**Deliverable**: All domains working with live backend
+
+---
+
+## Project Details
+
+### 1. Common Library (@rachnakala/common)
+
+**Location**: packages/common/
+**Type**: NPM Package
+**Purpose**: Shared utilities, types, components, and API client
+**Dependency**: All 5 domains
+**Status**: Foundation for all projects
+**Development**: 3-4 hours
+
+**Includes**:
+- TypeScript type definitions (Product, Order, User, Customer, etc.)
+- Axios API client with interceptors
+- Shared hooks (useAuth, useTenant, useFetch)
+- Base UI components (Button, Input, Card, LoadingSpinner)
+- Shared contexts (AuthContext, TenantContext)
+- Utility functions (formatters, validators)
+- Tailwind CSS config
+
+**Documentation**: [Common-Library-Guide](file:77)
+
+---
+
+### 2. Storefront Domain (rachnakala.shop)
+
+**URL**: https://rachnakala.shop
+**Vercel Project**: Storefront Project #1
+**Owner**: V0 (Phase 1, Week 2)
+**Type**: Customer-facing e-commerce
+**Status**: Primary business interface
+**Development**: 18-24 hours
+
+**Scope**:
+- Product browsing & filtering
+- Product detail pages
+- Shopping cart
+- Checkout flow (basic form, Stripe Phase 2)
+- User authentication
+- Account dashboard
+- Order history & tracking
+- Loyalty points display
+
+**Out of Scope**:
+- Admin functions
+- Sales/CRM
+- Support tickets
+- Marketing management
+- No navigation to other subdomains
+
+**Pages**:
+- Home (/)
+- Products (/products)
+- Product Detail (/products/[id])
+- Categories (/categories)
+- Search (/search)
+- Cart (/cart)
+- Checkout (/checkout) [Phase 2]
+- Login (/auth/login)
+- Register (/auth/register)
+- Account Dashboard (/(account))
+- Order History (/(account)/orders)
+- Order Detail (/(account)/orders/[id])
+- Addresses (/(account)/addresses)
+- Loyalty Points (/(account)/loyalty)
+- Settings (/(account)/settings)
+
+**Documentation**: [Storefront-Domain-Guide](file:78)
+
+---
+
+### 3. Admin Dashboard Domain (admin.rachnakala.shop)
+
+**URL**: https://admin.rachnakala.shop
+**Vercel Project**: Admin Project #2
+**Owner**: V0 (Phase 1, Week 3)
+**Type**: Internal administration interface
+**Status**: Business operations
+**Development**: 20-24 hours
+
+**Scope**:
+- Dashboard with KPIs (orders, revenue, customers, products)
+- Product management (CRUD)
+- Category management
+- Inventory management
+- Order management & fulfillment
+- Customer management
+- Analytics & reports
+- Staff/user management
+- System settings
+
+**Pages**:
+- Dashboard (/)
+- Products (/products)
+  - Product List
+  - Product Detail
+  - Product Create/Edit
+- Categories (/categories)
+  - Category List
+  - Category Create/Edit
+- Inventory (/inventory)
+  - Stock levels
+  - Low stock alerts
+- Orders (/orders)
+  - Order list
+  - Order detail
+  - Fulfillment workflow
+- Customers (/customers)
+  - Customer list
+  - Customer detail
+  - Communication
+- Analytics (/analytics)
+  - Sales charts
+  - Customer analytics
+  - Revenue reports
+- Settings (/settings)
+  - System config
+  - Staff management
+  - Integrations
+
+**Out of Scope**:
+- Customer shopping interface
+- Sales pipeline (separate domain)
+- Support ticket management (separate domain)
+- Public website
+
+**Navigation**: Admin-only menu, no links to storefront or other internal domains
+
+---
+
+### 4. Sales CRM Domain (sales.rachnakala.shop)
+
+**URL**: https://sales.rachnakala.shop
+**Vercel Project**: Sales Project #3
+**Owner**: V0 (Phase 1, Week 4)
+**Type**: Sales & customer relationship management
+**Status**: Sales operations
+**Development**: 16-20 hours
+
+**Scope**:
+- Customer management & segmentation
+- Bulk quotation requests (B2B)
+- Sales pipeline & opportunities
+- Loyalty program management
+- Automated offers & campaigns
+- Sales agent dashboard
+- Commission tracking
+
+**Pages**:
+- Dashboard (/)
+- Customers (/customers)
+  - Customer list
+  - Customer detail
+  - Communication history
+  - Segmentation
+- Opportunities (/opportunities)
+  - Opportunity list
+  - Opportunity detail
+  - Pipeline view
+- Quotations (/quotations)
+  - Quotation requests
+  - Create quotation
+  - Quotation detail
+  - Approval workflow
+- Offers (/offers)
+  - Create offers
+  - Auto-generated offers
+  - Offer history
+- Loyalty (/loyalty)
+  - Loyalty program config
+  - Customer tiers
+  - Points management
+- Reports (/reports)
+  - Sales reports
+  - Customer metrics
+  - Opportunity analysis
+
+**Out of Scope**:
+- Admin functions
+- Support tickets
+- Product management
+
+**Navigation**: Sales-specific menu, focused on B2B and loyalty
+
+---
+
+### 5. Support Hub Domain (support.rachnakala.shop)
+
+**URL**: https://support.rachnakala.shop
+**Vercel Project**: Support Project #4
+**Owner**: V0 (Phase 1, Week 4)
+**Type**: Customer support & ticketing
+**Status**: Customer service operations
+**Development**: 14-18 hours
+
+**Scope**:
+- Support ticket management
+- Ticket assignment & routing
+- Knowledge base (read-only from backend)
+- Customer communication
+- Ticket resolution tracking
+- Support metrics & SLAs
+
+**Pages**:
+- Dashboard (/)
+- Tickets (/tickets)
+  - Ticket list (open, assigned, closed)
+  - Ticket detail
+  - Ticket creation form
+  - Reply/comment interface
+- Knowledge Base (/kb)
+  - Article search
+  - Article detail (read-only)
+  - FAQ
+- Customers (/customers)
+  - Customer lookup
+  - Customer history
+  - Customer tickets
+- Reports (/reports)
+  - Response time metrics
+  - Resolution rate
+  - Customer satisfaction
+
+**Out of Scope**:
+- Product management
+- Sales pipeline
+- Admin functions
+- Billing
+
+**Navigation**: Support-focused menu
+
+---
+
+### 6. Orders Management Domain (orders.rachnakala.shop)
+
+**URL**: https://orders.rachnakala.shop
+**Vercel Project**: Orders Project #5
+**Owner**: V0 (Phase 1, Week 4)
+**Type**: Order operations & fulfillment
+**Status**: Order processing
+**Development**: 14-18 hours
+
+**Scope**:
+- Order creation & management
+- Order status tracking
+- Fulfillment & shipping
+- Returns & refunds
+- Delivery tracking
+- Order analytics
+
+**Pages**:
+- Dashboard (/)
+- Orders (/orders)
+  - Order list (by status)
+  - Order detail
+  - Status update form
+- Fulfillment (/fulfillment)
+  - Pending fulfillment
+  - Packing slip generation
+  - Shipping label generation
+  - Batch operations
+- Shipping (/shipping)
+  - Shipping method config
+  - Tracking updates
+  - Carrier integration
+- Returns (/returns)
+  - Return requests
+  - Return authorization
+  - Refund processing
+- Tracking (/tracking)
+  - Real-time order tracking
+  - Carrier API integration
+
+**Out of Scope**:
+- Product management
+- Customer relationship
+- Support tickets
+
+**Navigation**: Orders-focused menu
+
+---
+
+## Separation of Concerns Matrix
+
+| Feature | Storefront | Admin | Sales | Support | Orders |
+|---------|-----------|-------|--------|---------|--------|
+| **Products** | View only | Full CRUD | View only | - | - |
+| **Categories** | Browse | Full CRUD | View only | - | - |
+| **Orders** | Own orders | All orders | Own quotes | - | All orders |
+| **Customers** | Profile | All customers | All customers | Lookup | - |
+| **Quotes** | - | View | Full CRUD | - | - |
+| **Loyalty** | View offers | Config | Full CRUD | - | - |
+| **Tickets** | - | - | - | Full CRUD | - |
+| **Analytics** | - | Full | Sales-specific | Support metrics | Orders metrics |
+| **Inventory** | Stock display | Full mgmt | - | - | Deduction |
+| **Payments** | Checkout | - | - | - | - |
+
+---
+
+## Database Schema (Shared)
+
+**All domains use the same PostgreSQL schema** with tenant isolation and role-based access control.
+
+**Core Tables**:
+- `tenants` - Multi-tenant support
+- `users` - User accounts with roles
+- `customers` - Customer profiles
+- `categories` - Product categories
+- `products` - Product catalog
+- `product_variants` - Product variations
+- `orders` - Customer orders
+- `order_items` - Order line items
+- `bulk_quotations` - B2B quotations
+- `loyalty_offers` - Loyalty program
+- `support_tickets` - Support tickets (future)
+- `analytics_events` - Event tracking (future)
+
+**Security**:
+- Row Level Security (RLS) at database level
+- Tenant isolation enforced
+- Role-based access control
+- API authentication & authorization
+
+---
+
+## Environment Variables (Shared Across All Domains)
+
+```env
+# Common (all domains)
+NEXT_PUBLIC_API_URL=http://localhost:8000
+NEXT_PUBLIC_APP_NAME=RachnaKala
+NEXT_PUBLIC_APP_VERSION=1.0.0
+NEXT_PUBLIC_CURRENCY=INR
+
+# Domain-specific (override per project)
+NEXT_PUBLIC_DOMAIN_NAME=rachnakala.shop
+NEXT_PUBLIC_DOMAIN_TYPE=storefront
+
+# Feature flags (can vary by domain)
+NEXT_PUBLIC_ENABLE_DEBUG=false
+NEXT_PUBLIC_ENABLE_DEMO_MODE=true
+
+# Backend
+NEXT_PUBLIC_API_TIMEOUT=30000
+NEXT_PUBLIC_SUPABASE_URL=...
+NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+```
+
+---
+
+## Deployment Strategy
+
+### Phase 1: Frontend Only (Mock Data)
+- Each domain deployed to Vercel independently
+- Mock API responses for testing
+- No backend required yet
+- Each domain fully functional UI
+
+### Phase 2: Backend Integration
+- Connect all domains to single FastAPI backend
+- Replace mock data with real API calls
+- Authentication flow active
+- Payment integration (Stripe)
+
+### Phase 3: Production
+- All domains live
+- Real customer data
+- Full business operations
+- System 2 (Local Hosting Manager) for internal infrastructure
+
+---
+
+## Git Repository Structure
+
+```
+rachnakala-platform/ (GitHub)
+├── packages/
+│   ├── common/                 # @rachnakala/common NPM package
+│   ├── storefront/             # Vercel Project 1
+│   ├── admin-dashboard/        # Vercel Project 2
+│   ├── sales-crm/              # Vercel Project 3
+│   ├── support-hub/            # Vercel Project 4
+│   └── order-management/       # Vercel Project 5
+├── backend/                    # FastAPI (System 1 Backend)
+├── infrastructure/             # System 2 Local Hosting Manager
+└── docs/                       # Documentation
+```
+
+---
+
+## Development Instructions for V0
+
+### Week 1: Setup
+1. Create common library (@rachnakala/common)
+2. Publish to NPM or setup monorepo linking
+3. Initialize 5 Vercel projects
+4. Link each project to common library
+5. Configure environment variables
+6. Create mock data
+
+### Week 2: Storefront
+1. Clone storefront project template
+2. Install common library
+3. Create all pages and components per Storefront-Domain-Guide
+4. Implement cart context and hooks
+5. Style with Tailwind
+6. Test responsive design
+7. Deploy to Vercel
+
+### Week 3: Admin Dashboard
+1. Clone admin project template
+2. Install common library
+3. Create admin pages and components per Admin-Domain-Guide
+4. Implement role-based features
+5. Create dashboards and analytics
+6. Deploy to Vercel
+
+### Week 4: Sales, Support, Orders
+1. Develop each domain independently
+2. Follow domain-specific guides
+3. Deploy each to separate Vercel project
+
+---
+
+## Documentation Files
+
+| Document | Purpose |
+|----------|---------|
+| [Common-Library-Guide](file:77) | Shared types, hooks, components, API client |
+| [Storefront-Domain-Guide](file:78) | Customer e-commerce interface |
+| Admin-Domain-Guide (coming) | Admin operations interface |
+| Sales-Domain-Guide (coming) | Sales & CRM interface |
+| Support-Domain-Guide (coming) | Support & ticketing interface |
+| Orders-Domain-Guide (coming) | Order management interface |
+
+---
+
+## Key Principles
+
+✅ **Separation of Concerns**: Each domain has its own codebase and Vercel project
+✅ **Shared Database**: All domains access same PostgreSQL schema
+✅ **Common Library**: Shared types, API client, base components
+✅ **Independent Deployment**: Each domain deployable independently
+✅ **No Cross-Domain Navigation**: Each domain is self-contained
+✅ **Role-Based Access**: Permissions enforced at API level
+✅ **Type Safety**: Full TypeScript across all domains
+✅ **Performance**: Optimized, cacheable, scalable
+
+---
+
+## Success Criteria
+
+- [ ] All 5 Vercel projects created and accessible
+- [ ] Common library published and linked
+- [ ] All pages and components built
+- [ ] Mock data properly configured
+- [ ] Responsive design verified
+- [ ] Type safety complete
+- [ ] Zero console errors
+- [ ] Ready for backend integration
+- [ ] Documentation complete
+- [ ] V0 handoff successful
+
+---
+
+## Timeline
+
+```
+Week 1: Common Library + Project Setup (4 projects initialized)
+Week 2: Storefront Development (18-24 hours)
+Week 3: Admin Dashboard Development (20-24 hours)
+Week 4: Sales/Support/Orders Development (45-54 hours)
+────────────────────────────────────────────────────
+Total Frontend: ~100 hours of V0 development
+
+Week 5-8: Backend Development (Parallel or sequential)
+Week 9-12: Integration & Production Launch
+```
+
+---
+
+## Next Steps
+
+1. **Create Common Library** using Common-Library-Guide
+2. **Set up Vercel projects** (5 separate projects)
+3. **Ask V0 to develop Storefront** first using Storefront-Domain-Guide
+4. **Create Admin Dashboard Guide** (similar to Storefront)
+5. **Create Sales CRM Guide**
+6. **Create Support Hub Guide**
+7. **Create Orders Management Guide**
+8. **Deploy all domains** to Vercel
+9. **Start backend development** (System 1 Phase 2)
+10. **Integrate backends** with each domain
+
+---
+
+**Ready to scale development with multi-domain separation!**
+
+Each domain is isolated, independent, and can be developed and deployed separately while sharing a common foundation and database.
+
+All documentation is ready for V0 to begin Phase 1 frontend development! 🚀

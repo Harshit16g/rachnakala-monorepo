@@ -1,0 +1,816 @@
+# RachnaKala Multi-Domain Architecture: Common Library & Shared Resources
+
+## Executive Summary
+
+This document defines the **Common Library** (shared utilities, types, API clients, and UI components) that will be used across all RachnaKala subdomains. Each subdomain will be a **separate Vercel project** using this common library as a dependency.
+
+---
+
+## 1. Repository Structure
+
+```
+rachnakala-monorepo/
+├── packages/
+│   ├── common/                          # Shared library (NPM package)
+│   │   ├── src/
+│   │   │   ├── types/
+│   │   │   │   ├── product.ts
+│   │   │   │   ├── order.ts
+│   │   │   │   ├── customer.ts
+│   │   │   │   ├── user.ts
+│   │   │   │   └── index.ts
+│   │   │   ├── api/
+│   │   │   │   ├── client.ts            # Axios config + interceptors
+│   │   │   │   ├── constants.ts         # API endpoints
+│   │   │   │   └── index.ts
+│   │   │   ├── hooks/
+│   │   │   │   ├── useAuth.ts           # Shared auth hook
+│   │   │   │   ├── useTenant.ts         # Tenant context hook
+│   │   │   │   ├── useFetch.ts
+│   │   │   │   └── index.ts
+│   │   │   ├── components/
+│   │   │   │   ├── Button.tsx           # Base components only
+│   │   │   │   ├── Input.tsx
+│   │   │   │   ├── Card.tsx
+│   │   │   │   ├── LoadingSpinner.tsx
+│   │   │   │   └── index.ts
+│   │   │   ├── contexts/
+│   │   │   │   ├── AuthContext.tsx
+│   │   │   │   ├── TenantContext.tsx
+│   │   │   │   └── index.ts
+│   │   │   ├── utils/
+│   │   │   │   ├── formatters.ts        # Currency, dates, etc.
+│   │   │   │   ├── validation.ts
+│   │   │   │   ├── constants.ts
+│   │   │   │   └── index.ts
+│   │   │   ├── styles/
+│   │   │   │   ├── tailwind.config.js
+│   │   │   │   └── globals.css
+│   │   │   └── index.ts
+│   │   ├── package.json
+│   │   └── tsconfig.json
+│   │
+│   ├── storefront/                      # rachnakala.shop (Vercel Project 1)
+│   │   ├── src/
+│   │   │   └── (app structure here)
+│   │   ├── package.json
+│   │   └── vercel.json
+│   │
+│   ├── admin-dashboard/                 # admin.rachnakala.shop (Vercel Project 2)
+│   │   ├── src/
+│   │   │   └── (app structure here)
+│   │   ├── package.json
+│   │   └── vercel.json
+│   │
+│   ├── sales-crm/                       # sales.rachnakala.shop (Vercel Project 3)
+│   │   ├── src/
+│   │   │   └── (app structure here)
+│   │   ├── package.json
+│   │   └── vercel.json
+│   │
+│   ├── support-hub/                     # support.rachnakala.shop (Vercel Project 4)
+│   │   ├── src/
+│   │   │   └── (app structure here)
+│   │   ├── package.json
+│   │   └── vercel.json
+│   │
+│   └── order-management/                # orders.rachnakala.shop (Vercel Project 5)
+│       ├── src/
+│       │   └── (app structure here)
+│       ├── package.json
+│       └── vercel.json
+│
+├── backend/                             # System 1 FastAPI (separate repo or folder)
+│   ├── app/
+│   ├── requirements.txt
+│   └── docker-compose.yml
+│
+├── infrastructure/                      # System 2 Local Hosting Manager (separate repo or folder)
+│   ├── hosting-manager/
+│   └── docker-compose.yml
+│
+└── README.md
+```
+
+---
+
+## 2. Common Library Details
+
+### 2.1 Shared Types (types/index.ts)
+
+```typescript
+// Core entities - shared across all domains
+export interface Tenant {
+  id: string;
+  domain: string;
+  name: string;
+  config: Record<string, any>;
+  createdAt: Date;
+}
+
+export interface User {
+  id: string;
+  tenantId: string;
+  email: string;
+  role: 'admin' | 'sales_agent' | 'support_agent' | 'customer' | 'operator';
+  profileData: Record<string, any>;
+  createdAt: Date;
+}
+
+export interface Customer {
+  id: string;
+  tenantId: string;
+  email: string;
+  firstName?: string;
+  lastName?: string;
+  loyaltyPoints: number;
+  totalOrders: number;
+  totalSpent: number;
+  customerTier: 'bronze' | 'silver' | 'gold';
+  createdAt: Date;
+}
+
+export interface Category {
+  id: string;
+  tenantId: string;
+  name: string;
+  slug: string;
+  description?: string;
+  parentId?: string;
+  attributesSchema?: Record<string, any>;
+  seoData?: Record<string, any>;
+  images?: Array<{ url: string; alt: string }>;
+  isActive: boolean;
+  createdAt: Date;
+}
+
+export interface Product {
+  id: string;
+  tenantId: string;
+  categoryId: string;
+  sku: string;
+  name: string;
+  description?: string;
+  type: 'simple' | 'variable' | 'bundle' | 'digital';
+  price: number;
+  inventoryTracking: boolean;
+  inventoryCount: number;
+  attributes?: Record<string, any>;
+  images?: Array<{ url: string; alt: string; isPrimary: boolean }>;
+  seoData?: Record<string, any>;
+  isActive: boolean;
+  createdAt: Date;
+}
+
+export interface ProductVariant {
+  id: string;
+  productId: string;
+  sku: string;
+  attributes: Record<string, string>;
+  price?: number;
+  inventoryCount: number;
+  images?: Array<{ url: string; alt: string }>;
+  isDefault: boolean;
+  createdAt: Date;
+}
+
+export interface Order {
+  id: string;
+  tenantId: string;
+  customerId: string;
+  orderNumber: string;
+  status: 'pending_payment' | 'paid' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
+  items: OrderItem[];
+  totalAmount: number;
+  shippingAddress?: Address;
+  billingAddress?: Address;
+  shippingMethod?: string;
+  trackingNumber?: string;
+  notes?: string;
+  createdAt: Date;
+}
+
+export interface OrderItem {
+  id: string;
+  orderId: string;
+  productId: string;
+  variantId?: string;
+  quantity: number;
+  unitPrice: number;
+  totalPrice: number;
+  createdAt: Date;
+}
+
+export interface BulkQuotation {
+  id: string;
+  tenantId: string;
+  customerId: string;
+  companyName: string;
+  contactPerson?: string;
+  requirements: Record<string, any>;
+  estimatedQuantity?: number;
+  targetPrice?: number;
+  status: 'pending' | 'quoted' | 'accepted' | 'rejected';
+  assignedAgentId?: string;
+  createdAt: Date;
+}
+
+export interface LoyaltyOffer {
+  id: string;
+  tenantId: string;
+  name: string;
+  description?: string;
+  triggerType: 'points_threshold' | 'order_count' | 'total_spent';
+  triggerValue: number;
+  rewardType: 'discount' | 'free_product' | 'free_shipping';
+  rewardValue: Record<string, any>;
+  isActive: boolean;
+  createdAt: Date;
+}
+
+export interface Address {
+  street: string;
+  city: string;
+  state: string;
+  zip: string;
+  country: string;
+  phone?: string;
+}
+
+export interface ApiResponse<T> {
+  data: T;
+  status: number;
+  message?: string;
+}
+
+export interface PaginationParams {
+  page: number;
+  limit: number;
+  sortBy?: string;
+  order?: 'asc' | 'desc';
+}
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pages: number;
+}
+```
+
+### 2.2 API Client (api/client.ts)
+
+```typescript
+import axios, { AxiosInstance, AxiosRequestConfig } from 'axios';
+
+// API Client Configuration
+const apiClient: AxiosInstance = axios.create({
+  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000',
+  timeout: 30000,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Request interceptor: Add auth token and tenant context
+apiClient.interceptors.request.use((config) => {
+  const token = localStorage.getItem('accessToken');
+  const tenantId = localStorage.getItem('tenantId');
+  
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  
+  if (tenantId) {
+    config.headers['X-Tenant-ID'] = tenantId;
+  }
+  
+  return config;
+});
+
+// Response interceptor: Handle errors globally
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      // Token expired or invalid - redirect to login
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('user');
+      window.location.href = '/auth/login';
+    }
+    return Promise.reject(error);
+  }
+);
+
+export default apiClient;
+```
+
+### 2.3 API Constants (api/constants.ts)
+
+```typescript
+// API Endpoints - Single source of truth
+export const API_ENDPOINTS = {
+  // Auth
+  auth: {
+    login: '/api/v1/auth/login',
+    register: '/api/v1/auth/register',
+    logout: '/api/v1/auth/logout',
+    me: '/api/v1/auth/me',
+    refreshToken: '/api/v1/auth/refresh',
+  },
+
+  // Products
+  products: {
+    list: '/api/v1/products',
+    search: '/api/v1/products/search',
+    detail: (id: string) => `/api/v1/products/${id}`,
+    create: '/api/v1/products',
+    update: (id: string) => `/api/v1/products/${id}`,
+    delete: (id: string) => `/api/v1/products/${id}`,
+    related: (id: string) => `/api/v1/products/${id}/related`,
+  },
+
+  // Categories
+  categories: {
+    list: '/api/v1/categories',
+    tree: '/api/v1/categories/tree',
+    detail: (id: string) => `/api/v1/categories/${id}`,
+    create: '/api/v1/categories',
+    update: (id: string) => `/api/v1/categories/${id}`,
+    delete: (id: string) => `/api/v1/categories/${id}`,
+  },
+
+  // Orders
+  orders: {
+    list: '/api/v1/orders',
+    create: '/api/v1/orders',
+    detail: (id: string) => `/api/v1/orders/${id}`,
+    updateStatus: (id: string) => `/api/v1/orders/${id}/status`,
+    fulfill: (id: string) => `/api/v1/orders/${id}/fulfill`,
+    webhook: '/api/v1/orders/webhook',
+  },
+
+  // Customers
+  customers: {
+    list: '/api/v1/customers',
+    detail: (id: string) => `/api/v1/customers/${id}`,
+    update: (id: string) => `/api/v1/customers/${id}`,
+    orders: (id: string) => `/api/v1/customers/${id}/orders`,
+    loyaltyOffers: (id: string) => `/api/v1/customers/${id}/loyalty-offers`,
+  },
+
+  // Cart
+  cart: {
+    get: '/api/v1/cart',
+    add: '/api/v1/cart/items',
+    remove: (itemId: string) => `/api/v1/cart/items/${itemId}`,
+    update: (itemId: string) => `/api/v1/cart/items/${itemId}`,
+    checkout: '/api/v1/cart/checkout',
+    applyPromo: '/api/v1/cart/promo',
+  },
+
+  // Quotations (B2B)
+  quotations: {
+    list: '/api/v1/quotations',
+    create: '/api/v1/quotations',
+    detail: (id: string) => `/api/v1/quotations/${id}`,
+    assign: (id: string) => `/api/v1/quotations/${id}/assign`,
+    approve: (id: string) => `/api/v1/quotations/${id}/approve`,
+  },
+
+  // Admin only
+  admin: {
+    analytics: '/api/v1/admin/analytics',
+    reports: '/api/v1/admin/reports',
+    users: '/api/v1/admin/users',
+  },
+
+  // Sales only
+  sales: {
+    customers: '/api/v1/sales/customers',
+    opportunities: '/api/v1/sales/opportunities',
+    pipeline: '/api/v1/sales/pipeline',
+  },
+
+  // Support only
+  support: {
+    tickets: '/api/v1/support/tickets',
+    createTicket: '/api/v1/support/tickets',
+    ticketDetail: (id: string) => `/api/v1/support/tickets/${id}`,
+    ticketReply: (id: string) => `/api/v1/support/tickets/${id}/replies`,
+  },
+};
+```
+
+### 2.4 Shared Hooks (hooks/index.ts)
+
+```typescript
+// useAuth.ts - Shared authentication hook
+export function useAuth() {
+  const [user, setUser] = useState<User | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    // Check if user is already logged in
+    const storedUser = localStorage.getItem('user');
+    if (storedUser) {
+      setUser(JSON.parse(storedUser));
+      setIsAuthenticated(true);
+    }
+    setIsLoading(false);
+  }, []);
+
+  const login = async (email: string, password: string) => {
+    const response = await apiClient.post(API_ENDPOINTS.auth.login, {
+      email,
+      password,
+    });
+    localStorage.setItem('accessToken', response.data.accessToken);
+    localStorage.setItem('user', JSON.stringify(response.data.user));
+    setUser(response.data.user);
+    setIsAuthenticated(true);
+    return response.data;
+  };
+
+  const logout = () => {
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('user');
+    setUser(null);
+    setIsAuthenticated(false);
+  };
+
+  return { user, isAuthenticated, isLoading, login, logout };
+}
+
+// useTenant.ts - Tenant context hook
+export function useTenant() {
+  const tenantId = localStorage.getItem('tenantId');
+  const tenantDomain = window.location.hostname;
+  
+  return { tenantId, tenantDomain };
+}
+
+// useFetch.ts - Generic fetch hook
+export function useFetch<T>(url: string) {
+  const [data, setData] = useState<T | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const response = await apiClient.get<T>(url);
+        setData(response.data);
+      } catch (err) {
+        setError(err as Error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [url]);
+
+  return { data, isLoading, error };
+}
+```
+
+### 2.5 Shared Components (components/)
+
+Only **base UI components** go in common library:
+
+```typescript
+// Button.tsx - Reusable button
+export interface ButtonProps {
+  children: React.ReactNode;
+  variant?: 'primary' | 'secondary' | 'danger';
+  size?: 'sm' | 'md' | 'lg';
+  onClick?: () => void;
+  disabled?: boolean;
+  isLoading?: boolean;
+}
+
+export default function Button({ 
+  children, 
+  variant = 'primary', 
+  size = 'md', 
+  ...props 
+}: ButtonProps) {
+  // Implementation
+}
+
+// Input.tsx - Reusable input
+// Card.tsx - Reusable card container
+// LoadingSpinner.tsx - Loading indicator
+// Modal.tsx - Modal dialog
+```
+
+**NOT in common library:**
+- Domain-specific components (ProductCard, OrderTable, etc.)
+- Domain-specific layouts
+- Business logic components
+
+### 2.6 Shared Contexts (contexts/)
+
+```typescript
+// AuthContext.tsx
+export const AuthContext = React.createContext<AuthContextType | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const auth = useAuth();
+  return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
+}
+
+// TenantContext.tsx
+export const TenantContext = React.createContext<TenantContextType | undefined>(undefined);
+
+export function TenantProvider({ children }: { children: React.ReactNode }) {
+  const tenant = useTenant();
+  return <TenantContext.Provider value={tenant}>{children}</TenantContext.Provider>;
+}
+```
+
+### 2.7 Shared Utils (utils/)
+
+```typescript
+// formatters.ts
+export function formatCurrency(amount: number): string {
+  return `₹${amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+}
+
+export function formatDate(date: Date): string {
+  return date.toLocaleDateString('en-IN');
+}
+
+// validation.ts
+export function validateEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+export function validatePassword(password: string): boolean {
+  return password.length >= 8;
+}
+
+// constants.ts
+export const PRODUCT_TYPES = ['simple', 'variable', 'bundle', 'digital'];
+export const ORDER_STATUSES = ['pending_payment', 'paid', 'processing', 'shipped', 'delivered', 'cancelled'];
+export const USER_ROLES = ['admin', 'sales_agent', 'support_agent', 'customer', 'operator'];
+```
+
+### 2.8 Shared Tailwind Config (styles/)
+
+```javascript
+// tailwind.config.js - Used by all domains
+module.exports = {
+  content: [
+    './src/**/*.{js,ts,jsx,tsx}',
+  ],
+  theme: {
+    extend: {
+      colors: {
+        primary: '#8B5CF6',    // Purple
+        secondary: '#EC4899',  // Pink
+        accent: '#F59E0B',     // Amber
+        success: '#10B981',    // Green
+        danger: '#EF4444',     // Red
+        neutral: '#6B7280',    // Gray
+      },
+      fontFamily: {
+        sans: ['Inter', 'sans-serif'],
+        display: ['Poppins', 'sans-serif'],
+      },
+    },
+  },
+  plugins: [],
+};
+```
+
+---
+
+## 3. NPM Package Setup
+
+### package.json (for common library)
+
+```json
+{
+  "name": "@rachnakala/common",
+  "version": "1.0.0",
+  "description": "Shared utilities, types, and components for RachnaKala domains",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "axios": "^1.6.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.0.0",
+    "tailwindcss": "^3.3.0"
+  }
+}
+```
+
+### Installation in Each Domain
+
+```bash
+# In each domain project (storefront, admin, sales, etc.)
+npm install @rachnakala/common
+
+# Or use monorepo workspace (lerna/pnpm)
+# This will auto-link the common package
+```
+
+---
+
+## 4. Environment Variables (Shared)
+
+### .env.local template (used by all domains)
+
+```env
+# API Configuration
+NEXT_PUBLIC_API_URL=http://localhost:8000
+NEXT_PUBLIC_API_TIMEOUT=30000
+
+# Supabase (for backend reference)
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+
+# App Configuration
+NEXT_PUBLIC_APP_NAME=RachnaKala
+NEXT_PUBLIC_APP_VERSION=1.0.0
+NEXT_PUBLIC_CURRENCY=INR
+
+# Feature Flags
+NEXT_PUBLIC_ENABLE_DEBUG=false
+NEXT_PUBLIC_ENABLE_DEMO_MODE=true
+
+# Domain-specific (override in each project)
+NEXT_PUBLIC_DOMAIN_NAME=rachnakala.shop
+NEXT_PUBLIC_DOMAIN_TYPE=storefront  # storefront, admin, sales, support, orders
+```
+
+---
+
+## 5. Database Schema (Shared)
+
+**All domains use the same PostgreSQL schema** defined in System 1 Phase 1 documentation.
+
+**Key Points:**
+- Multi-tenant aware (tenant_id on all tables)
+- Role-based access control (role field on users)
+- No domain-specific tables in the shared schema
+- Analytics and logs in separate tables
+- RLS (Row Level Security) policies enforce access
+
+---
+
+## 6. Development Guidelines
+
+### For Each Domain Project:
+
+1. **Install common library**
+   ```bash
+   npm install @rachnakala/common
+   ```
+
+2. **Use shared types**
+   ```typescript
+   import { Product, Order, User } from '@rachnakala/common';
+   ```
+
+3. **Use shared API client**
+   ```typescript
+   import apiClient, { API_ENDPOINTS } from '@rachnakala/common';
+   ```
+
+4. **Use shared hooks**
+   ```typescript
+   import { useAuth, useTenant, useFetch } from '@rachnakala/common';
+   ```
+
+5. **Use shared components**
+   ```typescript
+   import { Button, Input, Card, LoadingSpinner } from '@rachnakala/common';
+   ```
+
+6. **Use shared styles**
+   ```javascript
+   // tailwind.config.js
+   const commonConfig = require('@rachnakala/common/dist/tailwind.config');
+   module.exports = {
+     ...commonConfig,
+     // domain-specific overrides
+   };
+   ```
+
+### What Each Domain Should Have:
+
+✅ **Unique components** (ProductCard, OrderTable, TicketList, etc.)
+✅ **Unique pages** (only relevant to that domain)
+✅ **Unique layouts** (domain-specific headers, sidebars)
+✅ **Unique business logic** (calculations, workflows specific to domain)
+✅ **Unique styling** (if needed, beyond common)
+
+### What Each Domain Should NOT Have:
+
+❌ Duplicate common utilities
+❌ Business logic for other domains
+❌ Cross-domain components
+❌ Duplicate types/interfaces
+❌ Hardcoded API endpoints (use constants)
+
+---
+
+## 7. Development Workflow
+
+### Initial Setup
+
+```bash
+# Clone monorepo
+git clone https://github.com/rachna-kala/rachnakala-platform.git
+cd rachnakala-platform
+
+# Install dependencies
+npm install
+
+# Build common library
+cd packages/common
+npm run build
+cd ../..
+
+# Start individual domain
+cd packages/storefront
+npm run dev
+```
+
+### During Development
+
+1. Make changes to common library → runs in watch mode
+2. Changes auto-update in domain projects (due to monorepo linking)
+3. Each domain can be developed and deployed independently
+
+### Deployment
+
+Each domain is a separate Vercel project:
+- `storefront`: Deploy main project
+- `admin-dashboard`: Deploy as separate project
+- `sales-crm`: Deploy as separate project
+- etc.
+
+---
+
+## 8. Versioning & Updates
+
+### Common Library Versioning
+- Use semantic versioning (1.0.0, 1.1.0, 2.0.0)
+- Update when common types, utils, or components change
+- All domains should use the same version of common library
+
+### Breaking Changes
+- New major version required for breaking API changes
+- Coordinate releases across all domains
+- Update all domains to new version before deployment
+
+---
+
+## 9. Checklist for Common Library Setup
+
+- [ ] Repository structure created
+- [ ] Shared types defined and exported
+- [ ] API client configured with interceptors
+- [ ] API endpoints centralized
+- [ ] Shared hooks implemented
+- [ ] Base UI components created
+- [ ] Shared contexts set up
+- [ ] Utility functions created
+- [ ] Tailwind config established
+- [ ] package.json configured
+- [ ] Environment variables documented
+- [ ] README with setup instructions
+- [ ] Deploy to NPM registry (or use monorepo)
+
+---
+
+## 10. Next Steps
+
+1. **Create common library package** following this guide
+2. **Publish to NPM or setup monorepo** linking
+3. **Create each domain project** as separate Vercel apps
+4. **Each domain will have its own development brief** referencing this common library
+
+---
+
+**Common Library is the foundation for all RachnaKala domains!**
+
+Now proceed to create domain-specific development briefs for:
+- **rachnakala.shop** (Storefront)
+- **admin.rachnakala.shop** (Admin Dashboard)
+- **sales.rachnakala.shop** (Sales CRM)
+- **support.rachnakala.shop** (Support Hub)
+- **orders.rachnakala.shop** (Order Management)

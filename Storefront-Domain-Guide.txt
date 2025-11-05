@@ -1,0 +1,916 @@
+# RachnaKala Main Domain: rachnakala.shop (Storefront)
+
+## Project Overview
+
+**Domain**: `rachnakala.shop`
+**Type**: Customer-facing e-commerce storefront
+**Deployment**: Vercel (separate project)
+**Purpose**: Product discovery, shopping, checkout, customer account management
+
+---
+
+## 1. Project Scope & Features
+
+### In Scope
+✅ Product browsing and filtering
+✅ Product detail pages with variants
+✅ Search functionality (powered by backend Elasticsearch)
+✅ Shopping cart (client-side with localStorage persistence)
+✅ User authentication (login/register)
+✅ User account dashboard (orders, addresses, loyalty points)
+✅ Checkout flow (basic, payment integration in Phase 2)
+✅ Order tracking (view past orders, status)
+✅ Category navigation
+✅ Responsive design (mobile, tablet, desktop)
+
+### Out of Scope (NOT in Storefront)
+❌ Admin functions (product management, analytics)
+❌ Sales management or CRM
+❌ Support ticket system
+❌ Order fulfillment workflows
+❌ Marketing/SEO management (content-only, no admin features)
+❌ Navigation to other subdomains (no links to admin.*, sales.*, support.*)
+
+### Limited Navigation
+- **Search Bar** → Products only
+- **Categories** → Product categories only
+- **Header** → Home, Products, Cart, Account (if logged in), Login (if not)
+- **Footer** → Company info, FAQ, Contact, Privacy (basic links only)
+- **NO navigation to admin, sales, support, or other subdomains**
+
+---
+
+## 2. Project Structure
+
+```
+rachnakala-storefront/
+├── src/
+│   ├── app/
+│   │   ├── layout.tsx                    # Root layout
+│   │   ├── page.tsx                      # Home page
+│   │   ├── globals.css
+│   │   │
+│   │   ├── (auth)/
+│   │   │   ├── layout.tsx
+│   │   │   ├── login/page.tsx            # Login page
+│   │   │   ├── register/page.tsx         # Register page
+│   │   │   └── forgot-password/page.tsx
+│   │   │
+│   │   ├── (storefront)/
+│   │   │   ├── layout.tsx
+│   │   │   ├── products/
+│   │   │   │   ├── page.tsx              # Products listing
+│   │   │   │   └── [id]/
+│   │   │   │       └── page.tsx          # Product detail
+│   │   │   ├── categories/
+│   │   │   │   ├── page.tsx              # All categories
+│   │   │   │   └── [slug]/
+│   │   │   │       └── page.tsx          # Category view
+│   │   │   ├── search/
+│   │   │   │   └── page.tsx              # Search results
+│   │   │   ├── cart/
+│   │   │   │   └── page.tsx              # Shopping cart
+│   │   │   └── checkout/
+│   │   │       └── page.tsx              # Checkout (Phase 2)
+│   │   │
+│   │   └── (account)/
+│   │       ├── layout.tsx
+│   │       ├── page.tsx                  # Account dashboard
+│   │       ├── orders/
+│   │       │   ├── page.tsx              # Order history
+│   │       │   └── [id]/page.tsx         # Order detail
+│   │       ├── addresses/
+│   │       │   └── page.tsx              # Manage addresses
+│   │       ├── loyalty/
+│   │       │   └── page.tsx              # Loyalty points & offers
+│   │       └── settings/
+│   │           └── page.tsx              # Account settings
+│   │
+│   ├── components/
+│   │   ├── layouts/
+│   │   │   ├── MainLayout.tsx
+│   │   │   ├── StorefrontLayout.tsx
+│   │   │   └── AuthLayout.tsx
+│   │   │
+│   │   ├── common/
+│   │   │   ├── Header.tsx
+│   │   │   ├── Footer.tsx
+│   │   │   ├── Navigation.tsx            # Storefront nav only
+│   │   │   ├── SearchBar.tsx
+│   │   │   ├── Breadcrumb.tsx
+│   │   │   └── CategoryMenu.tsx          # Category dropdown
+│   │   │
+│   │   ├── product/
+│   │   │   ├── ProductCard.tsx
+│   │   │   ├── ProductGrid.tsx
+│   │   │   ├── ProductDetail.tsx
+│   │   │   ├── ProductFilter.tsx
+│   │   │   ├── ProductReviews.tsx        # Display only
+│   │   │   ├── RelatedProducts.tsx
+│   │   │   └── VariantSelector.tsx
+│   │   │
+│   │   ├── cart/
+│   │   │   ├── CartSummary.tsx
+│   │   │   ├── CartItemRow.tsx
+│   │   │   ├── CartPage.tsx
+│   │   │   └── CartIcon.tsx              # Header badge
+│   │   │
+│   │   ├── auth/
+│   │   │   ├── LoginForm.tsx
+│   │   │   ├── RegisterForm.tsx
+│   │   │   ├── ForgotPasswordForm.tsx
+│   │   │   └── UserMenu.tsx
+│   │   │
+│   │   ├── account/
+│   │   │   ├── AccountNav.tsx
+│   │   │   ├── OrdersList.tsx
+│   │   │   ├── OrderDetail.tsx
+│   │   │   ├── AddressManager.tsx
+│   │   │   ├── LoyaltyDisplay.tsx
+│   │   │   └── ProfileForm.tsx
+│   │   │
+│   │   └── checkout/
+│   │       ├── CheckoutForm.tsx          # Basic form, Stripe Phase 2
+│   │       ├── ShippingForm.tsx
+│   │       └── OrderConfirmation.tsx
+│   │
+│   ├── contexts/
+│   │   ├── CartContext.tsx               # Extends common AuthContext
+│   │   └── NotificationContext.tsx       # Toast notifications
+│   │
+│   ├── hooks/
+│   │   ├── useProducts.ts
+│   │   ├── useOrders.ts
+│   │   ├── useCart.ts                    # Extends common
+│   │   └── useNotification.ts
+│   │
+│   ├── lib/
+│   │   ├── services/
+│   │   │   ├── productService.ts
+│   │   │   ├── orderService.ts
+│   │   │   ├── cartService.ts
+│   │   │   └── customerService.ts
+│   │   ├── utils/
+│   │   │   ├── cart.ts                   # Cart logic
+│   │   │   ├── product.ts
+│   │   │   └── validators.ts
+│   │   └── constants.ts
+│   │
+│   └── styles/
+│       └── globals.css
+│
+├── public/
+│   ├── images/
+│   ├── icons/
+│   └── logo.svg
+│
+├── .env.local
+├── next.config.js
+├── tailwind.config.js
+├── tsconfig.json
+├── package.json
+└── vercel.json
+```
+
+---
+
+## 3. Key Pages & Features
+
+### 3.1 Home Page (/)
+
+**Purpose**: Landing page showcasing featured products and categories
+
+**Sections**:
+1. **Hero Banner**
+   - Eye-catching banner image
+   - Main heading: "Discover Premium Handcrafted Goods"
+   - CTA button: "Shop Now" → /products
+
+2. **Featured Categories** (3-4 cards)
+   - Category image
+   - Category name
+   - Item count
+   - "Browse Category" link
+
+3. **Featured Products** (6-8 products)
+   - ProductGrid component
+   - "View All Products" link
+
+4. **Best Sellers** (4-6 products)
+   - Top rated products
+   - View all link
+
+5. **Newsletter Signup**
+   - Email input
+   - Subscribe button
+   - Success message (Phase 2: email integration)
+
+6. **Testimonials/Reviews** (Optional)
+
+**API Calls**:
+```typescript
+GET /api/v1/categories?featured=true
+GET /api/v1/products?featured=true
+GET /api/v1/products?best_sellers=true
+```
+
+---
+
+### 3.2 Products Listing Page (/products)
+
+**Purpose**: Browse all products with filtering and search
+
+**Layout**:
+- Left: ProductFilter (20% width on desktop, hidden on mobile)
+- Right: ProductGrid (80% width on desktop, full width on mobile)
+- Top: Search bar, sort dropdown, view toggle
+
+**Features**:
+- **Filters**: Category, price range, attributes (dynamic per category)
+- **Sort**: Relevance, Price (low-high), Price (high-low), Newest
+- **Pagination**: Numbered pages or "Load More"
+- **View Toggle**: Grid/List view
+- **Mobile**: Filters in collapsible drawer
+
+**Query Parameters**:
+```
+?q=search_query
+?category=slug
+?price_min=0&price_max=5000
+?sort=price&order=asc
+?page=1&limit=20
+?attributes[color]=red&attributes[size]=L
+```
+
+**API Calls**:
+```typescript
+GET /api/v1/products/search?q=...&category=...&price_min=...&price_max=...
+```
+
+---
+
+### 3.3 Product Detail Page (/products/[id])
+
+**Purpose**: View full product details with images, variants, reviews
+
+**Layout**:
+- Left (60%): Image gallery + zoom
+- Right (40%): Product info, price, variants, CTA
+
+**Components**:
+1. **Image Gallery**
+   - Primary image (large)
+   - Thumbnail gallery (scrollable)
+   - Zoom on hover (optional)
+
+2. **Product Info**
+   - Breadcrumb: Home > Category > Product
+   - Product name (heading)
+   - Price (bold, large)
+   - Rating & review count
+   - Stock status badge
+   - SKU
+   - Description (truncated)
+
+3. **Variants Selector** (if variable product)
+   - Color selector (swatches or dropdown)
+   - Size selector (dropdown or buttons)
+   - Other attributes (dynamic)
+
+4. **Action Buttons**
+   - Quantity selector (stepper)
+   - "Add to Cart" button
+   - "Save for Later" button
+
+5. **Tabs**
+   - Description (full text)
+   - Specifications (attributes table)
+   - Reviews (display only)
+   - Shipping info (static)
+
+6. **Related Products Carousel**
+   - 4-6 similar products
+   - Based on category or attributes
+
+**API Calls**:
+```typescript
+GET /api/v1/products/{id}
+GET /api/v1/products/{id}/related
+```
+
+---
+
+### 3.4 Shopping Cart Page (/cart)
+
+**Purpose**: Review and manage items before checkout
+
+**Layout**:
+- Left (70%): Cart items list
+- Right (30%): Cart summary (sticky on desktop)
+
+**Components**:
+1. **Cart Items**
+   - ProductCard: Image, name, variant, price
+   - Quantity controls: [−] {qty} [+]
+   - Unit price & total price
+   - Remove button
+
+2. **Empty Cart State**
+   - "Your cart is empty" message
+   - "Continue Shopping" button → /products
+
+3. **Cart Summary**
+   - Subtotal
+   - Tax (calculated)
+   - Shipping (flat rate or estimated)
+   - Total (bold, large)
+
+4. **Promo Code Section** (Phase 2)
+   - Input field
+   - "Apply" button
+
+5. **Actions**
+   - "Continue Shopping" button
+   - "Proceed to Checkout" button
+
+**Features**:
+- Update quantities in-place
+- Remove items with confirmation
+- localStorage persistence
+- Recalculate totals on change
+
+**Storage** (localStorage):
+```typescript
+{
+  items: CartItem[],
+  lastUpdated: timestamp,
+  expiresAt: timestamp + 24 hours
+}
+```
+
+---
+
+### 3.5 Login Page (/auth/login)
+
+**Purpose**: Authenticate existing users
+
+**Components**:
+- Email input (validation)
+- Password input (show/hide toggle)
+- "Remember me" checkbox
+- Submit button (with loading state)
+- Error message display
+- Social login buttons (Google, Facebook) [Phase 2]
+- "Forgot password?" link
+- "Create account" link
+
+**Features**:
+- Client-side validation
+- Error handling
+- Redirect to referrer on success
+- Redirect to home if already logged in
+
+**API Calls**:
+```typescript
+POST /api/v1/auth/login
+```
+
+---
+
+### 3.6 Register Page (/auth/register)
+
+**Purpose**: Create new customer accounts
+
+**Components**:
+- First name input
+- Last name input
+- Email input (validation, uniqueness check)
+- Password input (strength indicator)
+- Confirm password input
+- Terms & conditions checkbox
+- Submit button (disabled until valid)
+- Error messages
+- "Already have account?" login link
+
+**Validations**:
+- Email format
+- Password: min 8 chars, uppercase, number, special char
+- Passwords match
+- Terms accepted
+
+**Features**:
+- Password strength meter
+- Auto-login on success
+- Redirect to account dashboard
+
+**API Calls**:
+```typescript
+POST /api/v1/auth/register
+```
+
+---
+
+### 3.7 Account Dashboard (/(account))
+
+**Purpose**: Manage user profile, orders, addresses, loyalty
+
+**Sub-pages**:
+
+#### Account Overview (/(account))
+- User profile summary
+- Recent orders (3 latest)
+- Loyalty points display
+- Quick links to subsections
+
+#### My Orders (/(account)/orders)
+- Table/list of all orders
+- Order number, date, total, status
+- View details link
+- Pagination
+
+#### Order Detail (/(account)/orders/[id])
+- Order info: number, date, total
+- Shipping & billing addresses
+- Order items table
+- Tracking info (if shipped)
+- Status timeline
+- Contact support link
+
+#### My Addresses (/(account)/addresses)
+- List of saved addresses
+- Edit/delete buttons
+- Add new address form
+- Set as default shipping/billing
+
+#### Loyalty Points (/(account)/loyalty)
+- Total points display
+- Current tier (Bronze/Silver/Gold)
+- Redeemable offers
+- Offer redemption buttons
+- Points history
+
+#### Account Settings (/(account)/settings)
+- Change password
+- Update profile (name, phone)
+- Email preferences
+- Delete account (with confirmation)
+
+**Navigation** (Account Sidebar):
+- My Account
+- My Orders
+- My Addresses
+- Loyalty Points
+- Settings
+- Logout
+
+---
+
+## 4. Data Models (TypeScript Interfaces)
+
+```typescript
+// Extend from @rachnakala/common
+import { Product, Order, Customer, Address } from '@rachnakala/common';
+
+// Storefront-specific types
+export interface CartItem {
+  id: string;
+  productId: string;
+  variantId?: string;
+  product: Product;
+  variant?: ProductVariant;
+  quantity: number;
+  addedAt: Date;
+}
+
+export interface Cart {
+  items: CartItem[];
+  subtotal: number;
+  tax: number;
+  shipping: number;
+  total: number;
+  lastUpdated: Date;
+}
+
+export interface LoyaltyReward {
+  id: string;
+  points: number;
+  description: string;
+  expiresAt: Date;
+}
+
+export interface ProductFilters {
+  q?: string;
+  category?: string;
+  priceMin?: number;
+  priceMax?: number;
+  attributes?: Record<string, string>;
+  sortBy?: string;
+  order?: 'asc' | 'desc';
+  page?: number;
+  limit?: number;
+}
+```
+
+---
+
+## 5. API Service Layer
+
+```typescript
+// lib/services/productService.ts
+import apiClient, { API_ENDPOINTS } from '@rachnakala/common';
+
+export const productService = {
+  getProducts: async (filters: ProductFilters) => {
+    const response = await apiClient.get(
+      API_ENDPOINTS.products.search,
+      { params: filters }
+    );
+    return response.data;
+  },
+
+  getProduct: async (id: string) => {
+    const response = await apiClient.get(
+      API_ENDPOINTS.products.detail(id)
+    );
+    return response.data;
+  },
+
+  getRelatedProducts: async (id: string) => {
+    const response = await apiClient.get(
+      API_ENDPOINTS.products.related(id)
+    );
+    return response.data;
+  },
+};
+
+// lib/services/orderService.ts
+export const orderService = {
+  getOrders: async () => {
+    const response = await apiClient.get(API_ENDPOINTS.orders.list);
+    return response.data;
+  },
+
+  getOrder: async (id: string) => {
+    const response = await apiClient.get(
+      API_ENDPOINTS.orders.detail(id)
+    );
+    return response.data;
+  },
+
+  createOrder: async (orderData: OrderCreatePayload) => {
+    const response = await apiClient.post(
+      API_ENDPOINTS.orders.create,
+      orderData
+    );
+    return response.data;
+  },
+};
+
+// lib/services/customerService.ts
+export const customerService = {
+  getProfile: async () => {
+    const response = await apiClient.get(API_ENDPOINTS.customers.list);
+    return response.data;
+  },
+
+  updateProfile: async (id: string, data: any) => {
+    const response = await apiClient.put(
+      API_ENDPOINTS.customers.update(id),
+      data
+    );
+    return response.data;
+  },
+
+  getLoyaltyOffers: async (id: string) => {
+    const response = await apiClient.get(
+      API_ENDPOINTS.customers.loyaltyOffers(id)
+    );
+    return response.data;
+  },
+};
+
+// lib/services/cartService.ts
+export const cartService = {
+  getCart: async () => {
+    const response = await apiClient.get(API_ENDPOINTS.cart.get);
+    return response.data;
+  },
+
+  addToCart: async (productId: string, quantity: number, variantId?: string) => {
+    const response = await apiClient.post(
+      API_ENDPOINTS.cart.add,
+      { productId, quantity, variantId }
+    );
+    return response.data;
+  },
+
+  removeFromCart: async (itemId: string) => {
+    const response = await apiClient.delete(
+      API_ENDPOINTS.cart.remove(itemId)
+    );
+    return response.data;
+  },
+
+  updateQuantity: async (itemId: string, quantity: number) => {
+    const response = await apiClient.put(
+      API_ENDPOINTS.cart.update(itemId),
+      { quantity }
+    );
+    return response.data;
+  },
+};
+```
+
+---
+
+## 6. Context & State Management
+
+```typescript
+// contexts/CartContext.tsx
+import { createContext, useContext, useReducer } from 'react';
+
+interface CartContextType {
+  cart: Cart;
+  addToCart: (productId: string, quantity: number, variant?: ProductVariant) => void;
+  removeFromCart: (itemId: string) => void;
+  updateQuantity: (itemId: string, quantity: number) => void;
+  clearCart: () => void;
+}
+
+export const CartContext = createContext<CartContextType | undefined>(undefined);
+
+export function CartProvider({ children }: { children: React.ReactNode }) {
+  const [cart, dispatch] = useReducer(cartReducer, initialCart);
+
+  // Implementation using useReducer pattern
+}
+
+export function useCart() {
+  const context = useContext(CartContext);
+  if (!context) throw new Error('useCart must be within CartProvider');
+  return context;
+}
+```
+
+---
+
+## 7. Hooks (Storefront-Specific)
+
+```typescript
+// hooks/useProducts.ts
+export function useProducts() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [filters, setFilters] = useState<ProductFilters>({});
+
+  const fetch = async (newFilters?: ProductFilters) => {
+    setIsLoading(true);
+    try {
+      const data = await productService.getProducts(newFilters || filters);
+      setProducts(data);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return { products, isLoading, error, fetch, setFilters };
+}
+
+// hooks/useOrders.ts
+export function useOrders() {
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    const loadOrders = async () => {
+      setIsLoading(true);
+      try {
+        const data = await orderService.getOrders();
+        setOrders(data);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    loadOrders();
+  }, []);
+
+  return { orders, isLoading };
+}
+
+// hooks/useCart.ts (extends common)
+export function useCart() {
+  const [cart, setCart] = useState<Cart>(getCartFromLocalStorage());
+
+  useEffect(() => {
+    localStorage.setItem('cart', JSON.stringify(cart));
+  }, [cart]);
+
+  const addToCart = (product: Product, quantity: number, variant?: ProductVariant) => {
+    // Add logic
+  };
+
+  return { cart, addToCart, removeFromCart, updateQuantity };
+}
+```
+
+---
+
+## 8. Environment Variables (.env.local)
+
+```env
+# Common
+NEXT_PUBLIC_API_URL=http://localhost:8000
+NEXT_PUBLIC_APP_NAME=RachnaKala
+NEXT_PUBLIC_APP_VERSION=1.0.0
+
+# Storefront-specific
+NEXT_PUBLIC_DOMAIN_NAME=rachnakala.shop
+NEXT_PUBLIC_DOMAIN_TYPE=storefront
+
+# Feature flags
+NEXT_PUBLIC_ENABLE_WISHLIST=true
+NEXT_PUBLIC_ENABLE_REVIEWS=true
+NEXT_PUBLIC_ENABLE_SOCIAL_LOGIN=false  # Phase 2
+NEXT_PUBLIC_ENABLE_CHECKOUT=false      # Phase 2
+
+# Stripe (Phase 2)
+# NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=...
+```
+
+---
+
+## 9. Component Specifications
+
+### ProductCard Component
+```typescript
+interface ProductCardProps {
+  product: Product;
+  onAddToCart?: (product: Product, quantity: number) => void;
+  onQuickView?: (product: Product) => void;
+}
+```
+Shows: image, name, price, rating, stock status, add-to-cart button
+
+### ProductGrid Component
+```typescript
+interface ProductGridProps {
+  products: Product[];
+  isLoading?: boolean;
+  hasMore?: boolean;
+  onLoadMore?: () => void;
+  viewType?: 'grid' | 'list';
+}
+```
+Shows: responsive grid of ProductCard components, pagination
+
+### ProductFilter Component
+```typescript
+interface ProductFilterProps {
+  categories?: Category[];
+  onFilterChange: (filters: ProductFilters) => void;
+  onClearFilters: () => void;
+}
+```
+Shows: category, price, attributes, sort options
+
+### CartSummary Component
+```typescript
+interface CartSummaryProps {
+  cart: Cart;
+  onCheckout?: () => void;
+}
+```
+Shows: subtotal, tax, shipping, total, checkout button
+
+---
+
+## 10. Styling
+
+### Tailwind Config Override (if needed)
+```javascript
+// tailwind.config.js
+const commonConfig = require('@rachnakala/common/dist/tailwind.config');
+
+module.exports = {
+  ...commonConfig,
+  // Storefront-specific overrides (if any)
+};
+```
+
+### Global Styles (extends common)
+```css
+/* styles/globals.css */
+@import '@rachnakala/common/dist/styles/globals.css';
+
+/* Storefront-specific overrides */
+:root {
+  --header-height: 80px;
+}
+
+/* Additional utility classes for storefront */
+@layer components {
+  .product-grid {
+    @apply grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4;
+  }
+}
+```
+
+---
+
+## 11. Mock Data
+
+```typescript
+// lib/mockData.ts
+export const mockProducts: Product[] = [
+  {
+    id: '1',
+    tenantId: 'default',
+    categoryId: 'cat-1',
+    sku: 'CANDLE-001',
+    name: 'Vanilla Bliss Candle',
+    price: 29.99,
+    inventoryCount: 150,
+    images: [
+      { url: 'https://via.placeholder.com/500', alt: 'Candle', isPrimary: true }
+    ],
+    // ... more fields
+  },
+  // ... more products
+];
+
+export const mockCategories: Category[] = [
+  {
+    id: 'cat-1',
+    tenantId: 'default',
+    name: 'Home Decor',
+    slug: 'home-decor',
+    isActive: true,
+    // ... more fields
+  },
+  // ... more categories
+];
+```
+
+---
+
+## 12. Development Checklist
+
+- [ ] Repository created and linked to common library
+- [ ] Environment variables configured
+- [ ] Type definitions imported from common
+- [ ] API client configured
+- [ ] All pages created
+- [ ] All components built
+- [ ] Contexts and hooks set up
+- [ ] Mock data prepared
+- [ ] Styling applied
+- [ ] Responsive design tested
+- [ ] Authentication flow works
+- [ ] Cart functionality works
+- [ ] Search and filtering work
+- [ ] Pagination works
+- [ ] Product detail page works
+- [ ] Account pages work
+- [ ] Error states handled
+- [ ] Loading states shown
+- [ ] localStorage persistence working
+- [ ] Ready for backend integration
+
+---
+
+## 13. Deployment (Vercel)
+
+```bash
+# Build
+npm run build
+
+# Deploy to Vercel
+vercel deploy
+
+# Setup custom domain
+# rachnakala.shop in Vercel dashboard
+```
+
+---
+
+## 14. Key Points
+
+✅ **Pure storefront focus** - No admin, sales, or support features
+✅ **Clean navigation** - Only relevant links and pages
+✅ **Responsive design** - Works on all screen sizes
+✅ **Performance** - Optimized images, lazy loading
+✅ **SEO-ready** - Meta tags, structured data
+✅ **Accessibility** - WCAG compliance
+✅ **Type-safe** - Full TypeScript coverage
+✅ **Modular** - Reusable components
+✅ **Testable** - Clear component boundaries
+✅ **Scalable** - Ready for backend integration
+
+---
+
+**Storefront is the public-facing e-commerce experience for customers!**
+
+This is the first domain to be developed by V0. Once complete, proceed to create admin dashboard documentation.
