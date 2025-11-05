@@ -1,8 +1,10 @@
-import axios, { AxiosInstance } from 'axios';
+import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse, AxiosError, InternalAxiosRequestConfig } from 'axios';
 
 const createApiClient = (baseURL?: string): AxiosInstance => {
-  const api = axios.create({
-    baseURL: baseURL || (typeof window !== 'undefined' ? process.env.NEXT_PUBLIC_API_URL : undefined),
+  const resolvedBaseURL = baseURL ?? (typeof window !== 'undefined' ? (process.env.NEXT_PUBLIC_API_URL as string | undefined) : undefined);
+
+  const api: AxiosInstance = axios.create({
+    baseURL: resolvedBaseURL,
     timeout: 30000,
     headers: {
       'Content-Type': 'application/json'
@@ -10,7 +12,7 @@ const createApiClient = (baseURL?: string): AxiosInstance => {
   });
 
   // Request interceptor: attach Authorization and X-Tenant-ID from localStorage
-  api.interceptors.request.use((config) => {
+  api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
     try {
       if (typeof window !== 'undefined') {
         const token = localStorage.getItem('accessToken');
@@ -32,8 +34,8 @@ const createApiClient = (baseURL?: string): AxiosInstance => {
 
   // Response interceptor: global error handling
   api.interceptors.response.use(
-    (res) => res,
-    (error) => {
+    (res: AxiosResponse) => res,
+    (error: AxiosError | any) => {
       const status = error?.response?.status;
       if (status === 401) {
         try {

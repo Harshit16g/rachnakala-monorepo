@@ -3,6 +3,7 @@
 Shared types, API client, hooks, base UI primitives and utilities used across RachnaKala domains.
 
 Key points:
+
 - Core types live in `src/types/*` and are the canonical source of truth for cross-domain entities.
 - Only base UI components (visual primitives) live here. Domain-specific views or business logic must live in domain projects.
 

@@ -1,0 +1,1 @@
+{"version":3,"file":"TenantContext.d.ts","sourceRoot":"","sources":["../../../src/contexts/TenantContext.tsx"],"names":[],"mappings":"AAAA,OAAO,KAAK,EAAE,EAA6B,SAAS,EAAE,MAAM,OAAO,CAAC;AAGpE,QAAA,MAAM,aAAa;;;cAAqE,CAAC;AAEzF,eAAO,MAAM,cAAc,GAAI,cAAc;IAAE,QAAQ,EAAE,SAAS,CAAA;CAAE,4CAGnE,CAAC;AAEF,eAAO,MAAM,gBAAgB;;;CAI5B,CAAC;AAEF,eAAe,aAAa,CAAC"}

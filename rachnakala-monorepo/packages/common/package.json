@@ -5,7 +5,7 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+  "build": "tsc -p tsconfig.build.json && mkdir -p dist/styles && cp src/styles/tailwind.config.js dist/styles/tailwind.config.js",
     "clean": "rm -rf dist",
     "test": "node dist/test/index.js || node dist/test/test.js",
     "typecheck": "tsc -p tsconfig.build.json --noEmit"
@@ -21,6 +21,9 @@
   "devDependencies": {
     "@types/react": "^18.2.0",
     "@types/node": "^20.0.0",
-    "typescript": "^5.5.0"
+    "typescript": "^5.5.0",
+    "jest": "^29.0.0",
+    "ts-jest": "^29.0.0",
+    "@types/jest": "^29.0.0"
   }
 }
